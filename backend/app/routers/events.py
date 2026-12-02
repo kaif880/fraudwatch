@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["events"])
 @router.post("/events", status_code=201)
 def create_event(body: EventIn, request: Request, response: Response, user: Sender):
     state = request.app.state
-    enforce_limit(request, f"ingest:{user['id']}", state.settings.ingest_per_minute)
+    enforce_limit(request, f"ingest:{user['id']}", state.settings.ingest_per_minute, fail_closed=True)
     inserted = score_and_store(state.pool, state.scorer, [(body.event_id, body.features)], "api", user["id"])
     if inserted:
         announce(state.redis, 1, int(inserted[0]["is_anomaly"]))
@@ -32,7 +32,7 @@ def create_event(body: EventIn, request: Request, response: Response, user: Send
 @router.post("/events/upload", status_code=201)
 def upload_csv(file: UploadFile, request: Request, user: Sender):
     state = request.app.state
-    enforce_limit(request, f"upload:{user['id']}", state.settings.upload_per_minute)
+    enforce_limit(request, f"upload:{user['id']}", state.settings.upload_per_minute, fail_closed=True)
     try:
         parsed = parse_csv(file.file.read(), state.settings.max_csv_rows)
     except CsvError as exc:
